@@ -1,0 +1,8 @@
+project_id = "meridian"
+
+[functions.ingest]
+verify_jwt = true
+[functions.rag-query]
+verify_jwt = true
+[functions.agent-research]
+verify_jwt = true

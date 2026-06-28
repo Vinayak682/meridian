@@ -1,0 +1,13 @@
+{
+  "name": "meridian-cfa-terminal",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Meridian — CFA-level multi-market research terminal with a Supabase RAG/agentic brain.",
+  "scripts": {
+    "dev": "python3 -m http.server 5173 --directory web",
+    "db:push": "supabase db push",
+    "fn:deploy": "supabase functions deploy ingest rag-query agent-research",
+    "secrets": "supabase secrets set OPENAI_API_KEY=$OPENAI_API_KEY CHAT_MODEL=$CHAT_MODEL"
+  },
+  "license": "MIT"
+}
