@@ -29,15 +29,17 @@ export async function requireUser(sb: SupabaseClient) {
   return data.user;
 }
 
-// ---- Embeddings: Supabase-native `gte-small` (384-dim), runs in the edge
-// runtime with no external API key. Keep migration's vector(384) in sync. ----
-// deno-lint-ignore no-explicit-any
-declare const Supabase: any;
-const embedder = new Supabase.ai.Session("gte-small");
-
-export async function embed(text: string): Promise<number[]> {
-  const out = await embedder.run(text.slice(0, 8000), { mean_pool: true, normalize: true });
-  return out as number[]; // length 384
+// ---- Embeddings: DISABLED for now (keyword-only retrieval). ----------------
+// Returning null makes `ingest` store chunks with a NULL embedding and lets
+// `hybrid_search` fall back to its full-text (keyword/RRF) side. This needs no
+// external key and loads no in-function model — avoiding the edge runtime's
+// WORKER_RESOURCE_LIMIT that gte-small hit on the free tier.
+//
+// To enable semantic search later, implement a provider call here (e.g. Google
+// text-embedding-004 / Voyage / OpenAI), return its vector, and set the
+// migration's `vector(N)` dimension to match the model.
+export async function embed(_text: string): Promise<number[] | null> {
+  return null;
 }
 
 // ---- Chat: Anthropic Claude (Messages API). OpenAI-style {system,user,
@@ -93,7 +95,8 @@ export function chunk(text: string, size = 900, overlap = 120): string[] {
       if (cut > i + size * 0.5) end = cut + 1;
     }
     out.push(clean.slice(i, end).trim());
-    i = end - overlap;
+    if (end >= clean.length) break;          // tail reached — stop (prevents infinite loop)
+    i = Math.max(end - overlap, i + 1);      // always move forward
   }
   return out.filter((c) => c.length > 30);
 }
