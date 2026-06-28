@@ -59,7 +59,8 @@ question ──embed──► query_embedding
 ## Security
 - All tables RLS-on; policies = `user_id = auth.uid()` for select/insert/update/delete.
 - Edge functions use the caller's JWT (`userClient`), so RLS is enforced end-to-end.
-- Secrets (OpenAI key) live only in Supabase function env, never in the browser.
+- Secrets (Anthropic/Claude key) live only in Supabase function env, never in the browser.
+- Embeddings run on Supabase-native `gte-small` inside the edge runtime — no embedding API key leaves the platform.
 
 ## Verified references
 - Supabase: pgvector, automatic embeddings, hybrid search, RAG-with-permissions docs.

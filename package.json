@@ -7,7 +7,7 @@
     "dev": "python3 -m http.server 5173 --directory web",
     "db:push": "supabase db push",
     "fn:deploy": "supabase functions deploy ingest rag-query agent-research",
-    "secrets": "supabase secrets set OPENAI_API_KEY=$OPENAI_API_KEY CHAT_MODEL=$CHAT_MODEL"
+    "secrets": "supabase secrets set ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY CHAT_MODEL=$CHAT_MODEL"
   },
   "license": "MIT"
 }

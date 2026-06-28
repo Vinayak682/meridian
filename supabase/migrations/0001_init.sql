@@ -22,8 +22,8 @@ create table if not exists doc_chunks (
   user_id      uuid not null references auth.users(id) on delete cascade,
   chunk_index  int  not null,
   content      text not null,
-  -- OpenAI text-embedding-3-small = 1536 dims (change if you swap models)
-  embedding    vector(1536),
+  -- Supabase-native gte-small = 384 dims (change if you swap embedding models)
+  embedding    vector(384),
   -- generated full-text column for keyword side of hybrid search
   fts          tsvector generated always as (to_tsvector('english', content)) stored,
   created_at   timestamptz not null default now()
@@ -40,7 +40,7 @@ create index if not exists doc_chunks_user_idx on doc_chunks(user_id);
 -- score = w_sem * 1/(k+rank_sem) + w_fts * 1/(k+rank_fts)
 create or replace function hybrid_search(
   query_text       text,
-  query_embedding  vector(1536),
+  query_embedding  vector(384),
   match_count      int  default 8,
   rrf_k            int  default 50,
   semantic_weight  float default 1.0,

@@ -7,7 +7,7 @@ review engine.
 
 > Status: the frontend terminal runs today (live market data, ratio engine, portfolio
 > review). The **brain** (RAG + agents) is wired and ready to deploy to your own
-> Supabase project — bring an OpenAI key. See [Quick start](#quick-start).
+> Supabase project — bring an Anthropic (Claude) API key. See [Quick start](#quick-start).
 
 ---
 
@@ -61,8 +61,9 @@ gh repo create meridian --private --source=. --push     # or create on github.co
 ```bash
 supabase link --project-ref YOUR_REF        # after creating the project in the dashboard
 supabase db push                            # applies migrations/0001_init.sql (pgvector, RLS, hybrid_search)
-supabase secrets set OPENAI_API_KEY=sk-...  CHAT_MODEL=gpt-4o-mini
+supabase secrets set ANTHROPIC_API_KEY=sk-ant-...  CHAT_MODEL=claude-sonnet-4-6
 supabase functions deploy ingest rag-query agent-research
+# Embeddings use Supabase-native gte-small — no embedding API key needed.
 ```
 *(Or just say the word and I'll apply the migration + deploy the functions to your project through the connected Supabase tool.)*
 
@@ -81,7 +82,7 @@ npm run dev        # local preview at http://localhost:5173
 
 ## How the brain works
 
-- **Ingest** your reference PDFs/financials → chunked, embedded (`text-embedding-3-small`), stored in `doc_chunks`.
+- **Ingest** your reference PDFs/financials → chunked, embedded (Supabase-native `gte-small`, 384-dim), stored in `doc_chunks`.
 - **Ask** → the question is embedded, `hybrid_search()` fuses semantic + keyword hits with Reciprocal Rank Fusion, and the analyst answers **with citations [n]** — never ungrounded.
 - **Research a ticker** → a five-agent pipeline (data → valuation → risk → skeptic/pre-mortem → writer) fills the initiation-note template; every step is saved to `analyses.trace` for a full audit trail.
 - **RLS** means every user only ever sees their own documents, portfolios and runs.

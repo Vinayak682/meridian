@@ -29,32 +29,54 @@ export async function requireUser(sb: SupabaseClient) {
   return data.user;
 }
 
-const OPENAI = "https://api.openai.com/v1";
-const KEY = () => Deno.env.get("OPENAI_API_KEY")!;
+// ---- Embeddings: Supabase-native `gte-small` (384-dim), runs in the edge
+// runtime with no external API key. Keep migration's vector(384) in sync. ----
+// deno-lint-ignore no-explicit-any
+declare const Supabase: any;
+const embedder = new Supabase.ai.Session("gte-small");
 
 export async function embed(text: string): Promise<number[]> {
-  const r = await fetch(`${OPENAI}/embeddings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY()}` },
-    body: JSON.stringify({ model: "text-embedding-3-small", input: text.slice(0, 8000) }),
-  });
-  if (!r.ok) throw new Error(`embed failed: ${await r.text()}`);
-  return (await r.json()).data[0].embedding;
+  const out = await embedder.run(text.slice(0, 8000), { mean_pool: true, normalize: true });
+  return out as number[]; // length 384
 }
 
-export async function chat(messages: unknown[], opts: { json?: boolean; model?: string } = {}) {
-  const r = await fetch(`${OPENAI}/chat/completions`, {
+// ---- Chat: Anthropic Claude (Messages API). OpenAI-style {system,user,
+// assistant} messages are adapted: system turns are hoisted into the top-level
+// `system` field; JSON mode is enforced via an assistant `{` prefill. ----
+const ANTHROPIC = "https://api.anthropic.com/v1/messages";
+const KEY = () => Deno.env.get("ANTHROPIC_API_KEY")!;
+const DEFAULT_MODEL = () => Deno.env.get("CHAT_MODEL") ?? "claude-sonnet-4-6";
+
+type Msg = { role: string; content: string };
+
+export async function chat(messages: Msg[], opts: { json?: boolean; model?: string } = {}) {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const msgs = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+  // JSON mode: prefill an opening brace so Claude completes a single object.
+  if (opts.json) msgs.push({ role: "assistant", content: "{" });
+
+  const r = await fetch(ANTHROPIC, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY()}` },
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": KEY(),
+      "anthropic-version": "2023-06-01",
+    },
     body: JSON.stringify({
-      model: opts.model ?? Deno.env.get("CHAT_MODEL") ?? "gpt-4o-mini",
+      model: opts.model ?? DEFAULT_MODEL(),
+      max_tokens: 2048,
       temperature: 0.2,
-      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
-      messages,
+      system: system + (opts.json ? "\nReturn a single valid JSON object and nothing else." : ""),
+      messages: msgs,
     }),
   });
   if (!r.ok) throw new Error(`chat failed: ${await r.text()}`);
-  return (await r.json()).choices[0].message.content as string;
+  const data = await r.json();
+  const text = (data.content?.[0]?.text ?? "") as string;
+  // Re-attach the prefilled brace that Claude continued from.
+  return opts.json ? "{" + text : text;
 }
 
 // Simple, robust recursive chunker (~900 chars, 120 overlap).
